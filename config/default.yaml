@@ -1,0 +1,89 @@
+# Agentic RL Training Pipeline - Default Configuration
+#
+# This config trains an LLM agent on SimpleSokoban using GRPO advantage
+# estimation. Adjust parameters for your model, hardware, and environment.
+
+pretrain: "Qwen/Qwen2.5-0.5B-Instruct"
+adv_estimator: "grpo"
+
+# Training scale
+rollout_batch_size: 16
+val_batch_size: 8
+sequence_length: 8192
+max_steps: 5
+eval_steps: 2
+save_steps: 5
+
+# RL hyperparameters
+init_kl_coef: 0.0
+gamma: 1.0
+advantage_clip: 0.2
+whiten_advantages: true
+episode_reward_weight: 1.0
+step_reward_weight: 1.0
+step_reward_gamma: 0.95
+ratio_type: "token"
+seed: 42
+output_dir: "./output"
+
+# Training optimizer settings
+training:
+  learning_rate: 1.0e-6
+  per_device_train_batch_size: 2
+  gradient_accumulation_steps: 8
+  max_grad_norm: 1.0
+  warmup_steps: 10
+  lr_scheduler_type: "cosine"
+  ppo_epochs: 1
+  pg_clip: 0.2
+
+# Reward normalization
+reward_normalization:
+  grouping: "traj_group_id"
+  norm_mean_type: "group"
+  norm_std_type: "group"
+  reward_clip: 0.0
+
+# Environment definitions
+custom_envs:
+  SimpleSokoban:
+    env_type: "sokoban"
+    max_steps: 10
+    max_tokens_per_step: 128
+    format_penalty: -0.05
+    env_params:
+      dim_room: [6, 6]
+      num_boxes: 1
+  FrozenLake:
+    env_type: "frozen_lake"
+    max_steps: 10
+    max_tokens_per_step: 128
+    format_penalty: -0.01
+    env_params:
+      is_slippery: false
+
+# Training environment manager
+train_env_manager:
+  num_env_groups: 4
+  group_size: 4
+  max_env_num_per_worker: 16
+  tags: ["SimpleSokoban"]
+  num_groups_partition: [4]
+  generating_args:
+    max_new_tokens: 128
+    temperature: 0.99
+    top_p: 0.99
+    top_k: 100
+
+# Validation environment manager
+val_env_manager:
+  num_env_groups: 8
+  group_size: 1
+  max_env_num_per_worker: 32
+  tags: ["SimpleSokoban", "FrozenLake"]
+  num_groups_partition: [4, 4]
+  generating_args:
+    max_new_tokens: 128
+    temperature: 0.2
+    top_p: 0.99
+    top_k: 100

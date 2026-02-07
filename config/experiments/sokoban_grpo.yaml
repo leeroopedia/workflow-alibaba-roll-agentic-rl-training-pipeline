@@ -1,0 +1,79 @@
+# Sokoban training with GRPO advantage estimation
+#
+# Trains the agent on multiple Sokoban variants with group-relative
+# advantage normalization. Suitable for initial experiments.
+
+pretrain: "Qwen/Qwen2.5-0.5B-Instruct"
+adv_estimator: "grpo"
+
+rollout_batch_size: 1024
+val_batch_size: 256
+sequence_length: 8192
+max_steps: 1024
+eval_steps: 10
+save_steps: 100
+
+init_kl_coef: 0.0
+gamma: 1.0
+advantage_clip: 0.2
+whiten_advantages: true
+seed: 42
+output_dir: "./output/sokoban_grpo"
+
+training:
+  learning_rate: 1.0e-6
+  per_device_train_batch_size: 2
+  gradient_accumulation_steps: 64
+  max_grad_norm: 1.0
+  warmup_steps: 10
+  lr_scheduler_type: "cosine"
+  ppo_epochs: 1
+  pg_clip: 0.2
+
+reward_normalization:
+  grouping: "traj_group_id"
+  norm_mean_type: "group"
+  norm_std_type: "group"
+  reward_clip: 0.0
+
+custom_envs:
+  SimpleSokoban:
+    env_type: "sokoban"
+    max_steps: 10
+    max_tokens_per_step: 128
+    format_penalty: -0.05
+    env_params:
+      dim_room: [6, 6]
+      num_boxes: 1
+  LargerSokoban:
+    env_type: "sokoban"
+    max_steps: 10
+    max_tokens_per_step: 128
+    format_penalty: -0.05
+    env_params:
+      dim_room: [10, 10]
+      num_boxes: 2
+
+train_env_manager:
+  num_env_groups: 128
+  group_size: 8
+  max_env_num_per_worker: 16
+  tags: ["SimpleSokoban"]
+  num_groups_partition: [128]
+  generating_args:
+    max_new_tokens: 128
+    temperature: 0.99
+    top_p: 0.99
+    top_k: 100
+
+val_env_manager:
+  num_env_groups: 256
+  group_size: 1
+  max_env_num_per_worker: 32
+  tags: ["SimpleSokoban", "LargerSokoban"]
+  num_groups_partition: [128, 128]
+  generating_args:
+    max_new_tokens: 128
+    temperature: 0.2
+    top_p: 0.99
+    top_k: 100
